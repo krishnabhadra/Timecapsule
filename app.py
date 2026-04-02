@@ -63,6 +63,8 @@ def delete_capsule(id):
     save_data(capsules)
     return jsonify({"status": "success"})
 
-if __name__ == '__main__':
-    # Run the app on port 5000
-    app.run(debug=True, port=5000)
+import os
+
+if __name__ == "__main__":
+    port = int(os.environ.get("PORT", 5000))
+    app.run(host="0.0.0.0", port=port)
