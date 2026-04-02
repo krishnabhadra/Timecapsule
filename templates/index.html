@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AURA [TIME_VAULT]</title>
+    <style>
+        /* --- CYBERPUNK CSS VARIABLES --- */
+        :root {
+            --bg-deep: #020205;
+            --bg-panel: #0a0b14;
+            --neon-cyan: #00f0ff;
+            --neon-magenta: #ff003c;
+            --neon-green: #00ff9d;
+            --text-main: #e0f7fa;
+            --text-muted: #4d4d64;
+            --font-main: 'Consolas', 'Courier New', monospace;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        
+        body {
+            background-color: var(--bg-deep);
+            color: var(--text-main);
+            font-family: var(--font-main);
+            overflow-x: hidden;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+        }
+
+        /* CRT Scanline Overlay */
+        body::before {
+            content: " "; display: block; position: absolute;
+            top: 0; left: 0; bottom: 0; right: 0;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%), linear-gradient(90deg, rgba(255, 0, 0, 0.06), rgba(0, 255, 0, 0.02), rgba(0, 0, 255, 0.06));
+            z-index: 999; background-size: 100% 2px, 3px 100%; pointer-events: none;
+        }
+
+        /* --- GLOBAL UI ELEMENTS --- */
+        .hidden { display: none !important; }
+        
+        button {
+            background: var(--bg-deep);
+            color: var(--neon-cyan);
+            border: 1px solid var(--neon-cyan);
+            padding: 10px 20px;
+            font-family: var(--font-main);
+            font-weight: bold;
+            cursor: pointer;
+            transition: 0.3s ease;
+            text-transform: uppercase;
+        }
+        button:hover { background: var(--neon-cyan); color: #000; box-shadow: 0 0 15px var(--neon-cyan); }
+        
+        input, textarea {
+            background: var(--bg-panel);
+            border: 1px solid var(--text-muted);
+            color: var(--neon-cyan);
+            font-family: var(--font-main);
+            padding: 10px;
+            width: 100%;
+            outline: none;
+            transition: 0.3s;
+        }
+        input:focus, textarea:focus { border-color: var(--neon-cyan); box-shadow: 0 0 10px rgba(0, 240, 255, 0.2); }
+
+        /* --- SCREENS --- */
+        #login-screen {
+            display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh;
+        }
+        .login-box {
+            border: 1px solid var(--neon-cyan); padding: 40px; background: var(--bg-panel);
+            box-shadow: 0 0 20px rgba(0, 240, 255, 0.1); text-align: center;
+        }
+        .login-box h1 { color: var(--neon-cyan); margin-bottom: 10px; text-shadow: 0 0 10px var(--neon-cyan); }
+
+        /* Main Dashboard Layout */
+        #main-app { display: flex; flex-direction: column; height: 100vh; }
+        
+        header {
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 20px 40px; border-bottom: 1px solid var(--neon-cyan);
+            background: var(--bg-panel); box-shadow: 0 0 15px rgba(0, 240, 255, 0.1);
+        }
+        header h2 { color: var(--neon-cyan); text-shadow: 0 0 5px var(--neon-cyan); }
+        #live-clock { font-size: 1.2rem; color: var(--text-muted); }
+
+        .container {
+            display: grid; grid-template-columns: 1fr 1.5fr; gap: 30px; padding: 30px; flex: 1; overflow: hidden;
+        }
+
+        .panel {
+            background: var(--bg-panel); border: 1px solid var(--text-muted); padding: 20px;
+            display: flex; flex-direction: column; overflow-y: auto; position: relative;
+        }
+        .panel-title { color: var(--neon-magenta); margin-bottom: 20px; border-bottom: 1px dashed var(--text-muted); padding-bottom: 10px; }
+
+        /* Create Section */
+        #msg-input { flex: 1; resize: none; margin-bottom: 10px; min-height: 200px; }
+        .stats { font-size: 0.8rem; color: var(--text-muted); text-align: right; margin-bottom: 15px; }
+
+        /* View Section (Cards) */
+        #capsule-list { display: flex; flex-direction: column; gap: 15px; }
+        .capsule-card {
+            border: 1px solid var(--neon-cyan); padding: 15px; background: var(--bg-deep);
+            display: flex; flex-direction: column; gap: 10px; transition: 0.3s;
+        }
+        .capsule-card.locked { border-color: var(--neon-magenta); }
+        .capsule-card.locked .status { color: var(--neon-magenta); }
+        .capsule-card.unlocked .status { color: var(--neon-green); text-shadow: 0 0 5px var(--neon-green); }
+
+        .card-header { display: flex; justify-content: space-between; font-weight: bold; font-size: 0.9rem; }
+        .card-footer { display: flex; justify-content: space-between; align-items: center; font-size: 0.8rem; color: var(--text-muted); }
+        
+        .btn-small { padding: 5px 10px; font-size: 0.8rem; }
+        .btn-delete { border-color: var(--neon-magenta); color: var(--neon-magenta); }
+        .btn-delete:hover { background: var(--neon-magenta); color: white; box-shadow: 0 0 10px var(--neon-magenta); }
+
+        /* Decrypt Modal */
+        #modal {
+            position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+            background: rgba(2, 2, 5, 0.9); display: flex; align-items: center; justify-content: center; z-index: 1000;
+        }
+        .modal-content {
+            background: var(--bg-panel); border: 2px solid var(--neon-green); padding: 40px;
+            width: 60%; max-height: 80vh; overflow-y: auto; text-align: center; box-shadow: 0 0 30px rgba(0, 255, 157, 0.2);
+        }
+        #modal-message { margin: 30px 0; font-size: 1.2rem; color: var(--text-main); font-style: italic; line-height: 1.5; white-space: pre-wrap; text-align: left; }
+    </style>
+</head>
+<body>
+
+    <div id="login-screen">
+        <div class="login-box">
+            <h1>[ SECURITY_VAULT ]</h1>
+            <p style="color: var(--text-muted); margin-bottom: 20px;">ENTER ENCRYPTION KEY</p>
+            <input type="password" id="pass-input" placeholder="> _" style="text-align: center; font-size: 1.5rem; letter-spacing: 5px;">
+            <button onclick="verifyLogin()" style="margin-top: 20px; width: 100%;">INITIALIZE //</button>
+            <p id="login-error" style="color: var(--neon-magenta); margin-top: 15px; font-size: 0.8rem;" class="hidden">ACCESS DENIED</p>
+        </div>
+    </div>
+
+    <div id="main-app" class="hidden">
+        <header>
+            <h2>✨ AURA_SYS // TIME_CAPSULE</h2>
+            <div id="live-clock">00:00:00</div>
+        </header>
+
+        <div class="container">
+            <div class="panel">
+                <h3 class="panel-title">> NEW_PROTOCOL</h3>
+                <label style="margin-bottom: 5px;">MEMORANDUM_DATA:</label>
+                <textarea id="msg-input" placeholder="Write to your future self..."></textarea>
+                <div class="stats" id="stats-display">WORDS: 0 | CHARS: 0</div>
+                
+                <label style="margin-bottom: 5px;">TEMPORAL_RELEASE_DATE:</label>
+                <input type="date" id="date-input" style="margin-bottom: 20px;">
+                
+                <button onclick="saveCapsule()">[ COMMIT TO TIME ⏳ ]</button>
+            </div>
+
+            <div class="panel">
+                <h3 class="panel-title">> SECURE_ARCHIVES</h3>
+                <div id="capsule-list">
+                    </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="modal" class="hidden">
+        <div class="modal-content">
+            <h2 style="color: var(--neon-green); margin-bottom: 10px;">✨ DATA_RECOVERED</h2>
+            <div id="modal-message"></div>
+            <button onclick="closeModal()">[ CLOSE TERMINAL ]</button>
+        </div>
+    </div>
+
+    <script>
+        // --- 1. UI UPDATES & CLOCK ---
+        setInterval(() => {
+            document.getElementById('live-clock').innerText = new Date().toLocaleTimeString();
+        }, 1000);
+
+        // Set default date to today
+        document.getElementById('date-input').valueAsDate = new Date();
+
+        // Live Text Stats
+        document.getElementById('msg-input').addEventListener('input', function() {
+            const text = this.value.trim();
+            const words = text ? text.split(/\s+/).length : 0;
+            const chars = text.length;
+            document.getElementById('stats-display').innerText = `WORDS: ${words} | CHARS: ${chars}`;
+        });
+
+        // --- 2. AUTHENTICATION ---
+        async function verifyLogin() {
+            const pwd = document.getElementById('pass-input').value;
+            const res = await fetch('/api/verify', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ password: pwd })
+            });
+            
+            if (res.ok) {
+                document.getElementById('login-screen').classList.add('hidden');
+                document.getElementById('main-app').classList.remove('hidden');
+                loadCapsules(); // Fetch data once authenticated
+            } else {
+                const err = document.getElementById('login-error');
+                err.classList.remove('hidden');
+                setTimeout(() => err.classList.add('hidden'), 2000);
+            }
+        }
+
+        // --- 3. DATA HANDLING ---
+        async function loadCapsules() {
+            const res = await fetch('/api/capsules');
+            const data = await res.json();
+            renderCapsules(data.reverse()); // Show newest first
+        }
+
+        async function saveCapsule() {
+            const msg = document.getElementById('msg-input').value.trim();
+            const date = document.getElementById('date-input').value;
+
+            if (!msg) return alert("System Error: Data sequence empty!");
+            if (!date) return alert("System Error: Select a temporal release date!");
+
+            await fetch('/api/capsules', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ message: msg, unlock_date: date })
+            });
+
+            document.getElementById('msg-input').value = "";
+            document.getElementById('stats-display').innerText = `WORDS: 0 | CHARS: 0`;
+            loadCapsules();
+        }
+
+        async function deleteCapsule(id) {
+            if(confirm("PURGE_DATA: Permanently format this sector?")) {
+                await fetch(`/api/capsules/${id}`, { method: 'DELETE' });
+                loadCapsules();
+            }
+        }
+
+        // --- 4. RENDER ENGINE ---
+        function renderCapsules(capsules) {
+            const list = document.getElementById('capsule-list');
+            list.innerHTML = "";
+
+            const today = new Date();
+            today.setHours(0,0,0,0);
+
+            capsules.forEach(cap => {
+                const unlockDate = new Date(cap.unlock_date + "T00:00:00");
+                const diffTime = unlockDate - today;
+                const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+                const isLocked = diffDays > 0;
+
+                const card = document.createElement('div');
+                card.className = `capsule-card ${isLocked ? 'locked' : 'unlocked'}`;
+
+                const statusText = isLocked ? `🔒 TIME_LOCK: ${diffDays} DAYS` : `🔓 STATUS: READY`;
+                const btnHtml = isLocked 
+                    ? `<button class="btn-small" onclick='openEarly(${JSON.stringify(cap)})'>OVERRIDE</button>`
+                    : `<button class="btn-small" style="border-color: var(--neon-green); color: var(--neon-green);" onclick='openCapsule(${JSON.stringify(cap)})'>[ ACCESS ]</button>`;
+
+                card.innerHTML = `
+                    <div class="card-header">
+                        <span class="status">${statusText}</span>
+                        <button class="btn-small btn-delete" onclick="deleteCapsule('${cap.id}')">[X]</button>
+                    </div>
+                    <div class="card-footer">
+                        <span>ARCHIVED: ${cap.created_at}</span>
+                        ${btnHtml}
+                    </div>
+                `;
+                list.appendChild(card);
+            });
+        }
+
+        // --- 5. MODAL LOGIC ---
+        function openCapsule(cap) {
+            document.getElementById('modal-message').innerText = cap.message;
+            document.getElementById('modal').classList.remove('hidden');
+        }
+
+        function openEarly(cap) {
+            if(confirm("SYSTEM_WARNING: Temporal integrity compromised. Override time-lock anyway?")) {
+                openCapsule(cap);
+            }
+        }
+
+        function closeModal() {
+            document.getElementById('modal').classList.add('hidden');
+        }
+    </script>
+</body>
+</html>
